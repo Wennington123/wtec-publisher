@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authorization callback — W-TEC Publisher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header>
+  <div class="mark">W</div>
+  <div class="brand">W-TEC Publisher<small>W-TEC · @w.tec_digital</small></div>
+</header>
+<span class="tag">Login Kit callback</span>
+<h1>Authorization received</h1>
+<p class="meta">This page receives the TikTok Login Kit redirect for W-TEC Publisher.</p>
+<div class="card">
+  <p><strong>Status:</strong> <span id="status">Reading response…</span></p>
+  <p style="margin-bottom:6px"><strong>Authorization code</strong> (copy into the local W-TEC Publisher tool):</p>
+  <pre id="code">—</pre>
+  <p style="margin:10px 0 0">State: <code id="state">—</code></p>
+  <p style="margin:10px 0 0">Error: <code id="error">—</code></p>
+</div>
+<p>This page is static and does not store or transmit the code. The code is exchanged for an access token locally by the authorized operator.</p>
+<div class="stamp">W-TEC approved flow</div>
+<nav>
+  <a href="index.html">Home</a>
+  <a href="privacy.html">Privacy Policy</a>
+</nav>
+<footer>© 2026 W-TEC · @w.tec_digital</footer>
+</main>
+<script>
+(function(){
+  var p = new URLSearchParams(location.search || location.hash.replace(/^#/, ''));
+  var code = p.get('code'), state = p.get('state'), err = p.get('error') || p.get('error_description');
+  document.getElementById('code').textContent = code || '—';
+  document.getElementById('state').textContent = state || '—';
+  document.getElementById('error').textContent = err || '—';
+  document.getElementById('status').textContent = code ? 'Authorized — code received.' : (err ? 'Authorization was not completed.' : 'No authorization code in the URL.');
+})();
+</script>
+</body>
+</html>
