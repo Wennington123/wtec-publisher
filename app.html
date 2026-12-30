@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -14,7 +14,7 @@
       <div class="brand">W-TEC Publisher<small>W-TEC · @w.tec_digital</small></div>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
-      <span class="pill sandbox" id="envPill">Sandbox</span>
+      <span class="pill sandbox" id="envPill">Production</span>
       <span class="pill" id="connPill">Not connected</span>
     </div>
   </div>
@@ -38,44 +38,84 @@
       </section>
 
       <section class="panel" style="margin-top:18px">
-        <h2><span class="stepnum">2</span>Prepare video</h2>
-        <p class="hint">Content Posting API · <code>video.upload</code> / <code>video.publish</code></p>
+        <h2><span class="stepnum">2</span>Prepare your post</h2>
+        <p class="hint">Content Posting API · Direct Post (<code>video.publish</code>)</p>
+
         <div class="field">
           <label for="video-file">Video file (MP4)</label>
           <div class="filebox"><input type="file" id="video-file" accept="video/mp4"></div>
           <div class="fname" id="fileName">No file selected</div>
+          <div class="fieldhint" id="durationInfo"></div>
         </div>
-        <div class="field">
-          <label for="caption">Caption / title</label>
-          <textarea id="caption">W-TEC Publisher — sandbox integration test
 
-#wtec #tecnologia</textarea>
+        <div class="field" id="previewField" style="display:none">
+          <label>Preview</label>
+          <video id="videoPreview" class="preview" controls playsinline></video>
+          <div class="fieldhint">This is the exact video that will be sent to TikTok.</div>
         </div>
+
         <div class="field">
-          <label>Upload mode</label>
-          <div class="modes">
-            <label><input type="radio" name="mode" value="draft" id="mode-draft" checked> Upload to inbox (draft)</label>
-            <label><input type="radio" name="mode" value="direct" id="mode-direct"> Direct Post</label>
+          <label for="caption">Title / caption</label>
+          <textarea id="caption" placeholder="Write the caption for your TikTok post…"></textarea>
+          <div class="fieldhint">Hashtags and mentions are recognized when separated by spaces or line breaks. You can edit this text before posting.</div>
+        </div>
+
+        <div class="field">
+          <label for="privacy">Who can see this post</label>
+          <select id="privacy" disabled>
+            <option value="" selected>Connect TikTok to load privacy options</option>
+          </select>
+          <div class="fieldhint">Options come from TikTok for the authorized account. Select one manually; there is no default.</div>
+        </div>
+
+        <div class="field">
+          <label>Interactions</label>
+          <div class="checkrow" id="interactions">
+            <label class="check"><input type="checkbox" id="allowComment"> Allow Comment</label>
+            <label class="check"><input type="checkbox" id="allowDuet"> Allow Duet</label>
+            <label class="check"><input type="checkbox" id="allowStitch"> Allow Stitch</label>
+          </div>
+          <div class="fieldhint" id="interactionHint">None are selected by default. Check the ones you want to allow.</div>
+        </div>
+
+        <div class="field">
+          <label class="check toggle"><input type="checkbox" id="commercialToggle"> This content promotes a business, product, or service</label>
+          <div id="commercialFields" class="subpanel" style="display:none">
+            <label class="check"><input type="checkbox" id="brandOrganic"> <span><b>Your brand</b> — You are promoting yourself or your own business. Your photo/video will be labeled as 'Promotional content'.</span></label>
+            <label class="check"><input type="checkbox" id="brandContent"> <span><b>Branded content</b> — You are promoting another brand or a third party. Your photo/video will be labeled as 'Paid partnership'.</span></label>
+            <div class="fieldhint" id="brandHint"></div>
           </div>
         </div>
+
+        <div class="declaration" id="declaration">By posting, you agree to TikTok's Music Usage Confirmation.</div>
+        <label class="check consent"><input type="checkbox" id="consent"> I have reviewed the video, caption, account, and privacy settings above and consent to posting this content to TikTok.</label>
+
         <div class="actions">
-          <button class="btn" id="btn-upload" disabled>Upload to TikTok</button>
-          <span class="hint" style="margin:0">Sandbox test account: @w.tec_digital</span>
+          <button class="btn" id="btn-upload" disabled>Post to TikTok</button>
+          <span class="hint" style="margin:0" id="postingTarget">Connect TikTok to continue.</span>
         </div>
+        <div class="fieldhint" style="margin-top:10px">After you post, it may take a few minutes for the video to finish processing and become visible on your TikTok profile. Keep this tab open; the status below is polled from TikTok.</div>
       </section>
     </div>
 
     <div>
       <section class="panel">
+        <h2>Posting account</h2>
+        <p class="hint">Creator info returned by TikTok for this authorized account.</p>
+        <div id="creatorBox" class="creatorbox muted">Connect TikTok to load the creator account.</div>
+      </section>
+
+      <section class="panel" style="margin-top:18px">
         <h2>Activity</h2>
         <p class="hint">Live API responses from the local helper (<code>https://localhost:8787</code>)</p>
         <div class="log" id="log"><span class="muted">Waiting for actions…</span></div>
         <div class="resultbox" id="result">Nothing sent yet.</div>
       </section>
+
       <section class="panel" style="margin-top:18px">
         <h2>Integration</h2>
         <dl class="kv">
-          <dt>App</dt><dd>W-TEC Publisher (Sandbox)</dd>
+          <dt>App</dt><dd>W-TEC Publisher</dd>
           <dt>Authorized products</dt><dd>Login Kit · Content Posting API</dd>
           <dt>Scopes</dt><dd>user.info.basic · video.publish · video.upload</dd>
           <dt>Redirect URI</dt><dd style="font-weight:500;font-size:12px;word-break:break-all">https://wennington123.github.io/wtec-publisher/callback.html</dd>
@@ -93,10 +133,9 @@
 <script>
 (function(){
   var API = 'https://localhost:8787';
-  var file = null;
+  var state = { user:null, creator:null, duration:null, busy:false };
   var $ = function(id){ return document.getElementById(id); };
   function setResult(text, cls){ var el=$('result'); el.textContent=text; el.className='resultbox'+(cls?' '+cls:''); }
-  function esc(s){ return String(s).replace(/[&<>]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
   function logAdd(line, cls){ var el=$('log'); if(el.dataset.init!=='1'){ el.innerHTML=''; el.dataset.init='1'; } var d=document.createElement('div'); if(cls) d.className=cls; d.textContent=line; el.appendChild(d); el.scrollTop=el.scrollHeight; }
   async function api(path, opts){
     var r = await fetch(API + path, opts || {});
@@ -105,51 +144,203 @@
     return {status:r.status, data:data};
   }
   function showAccount(user){
-    if(!user){ $('account').style.display='none'; $('connPill').textContent='Not connected'; $('connPill').className='pill'; return; }
+    if(!user){
+      $('account').style.display='none';
+      $('connPill').textContent='Not connected'; $('connPill').className='pill';
+      return;
+    }
     $('account').style.display='block';
     $('accountName').textContent = user.display_name || 'TikTok user';
     $('accountId').textContent = 'open_id: ' + (user.open_id || '—');
     if(user.avatar_url) $('accountAvatar').src = user.avatar_url;
     $('connPill').textContent='Connected'; $('connPill').className='pill live';
   }
+  function privacyLabel(v){
+    return ({PUBLIC_TO_EVERYONE:'Everyone', MUTUAL_FOLLOW_FRIENDS:'Friends', FOLLOWER_OF_CREATOR:'Followers', SELF_ONLY:'Only me'})[v] || v;
+  }
+  function refreshDeclarations(){
+    var branded = $('brandContent').checked;
+    var declaration = branded
+      ? "By posting, you agree to TikTok's Branded Content Policy and Music Usage Confirmation."
+      : "By posting, you agree to TikTok's Music Usage Confirmation.";
+    $('declaration').textContent = declaration;
+    var commercial = $('commercialToggle').checked;
+    $('commercialFields').style.display = commercial ? 'block' : 'none';
+    if(!commercial){ $('brandOrganic').checked = false; $('brandContent').checked = false; }
+    // Branded content cannot use Only me privacy.
+    var privacy = $('privacy');
+    Array.prototype.forEach.call(privacy.options, function(opt){
+      if(opt.value === 'SELF_ONLY' && branded){
+        opt.disabled = true;
+        if(privacy.value === 'SELF_ONLY') privacy.value = '';
+      } else if(opt.value === 'SELF_ONLY'){
+        opt.disabled = false;
+      }
+    });
+    var hint = '';
+    if(commercial && !$('brandOrganic').checked && !$('brandContent').checked){
+      hint = 'You need to indicate if your content promotes yourself, a third party, or both.';
+      $('brandContent').title = hint; $('brandOrganic').title = hint;
+    } else if(branded){
+      hint = "Branded content visibility cannot be set to private. TikTok's Branded Content Policy and Music Usage Confirmation apply.";
+    }
+    $('brandHint').textContent = hint;
+    updateButton();
+  }
+  function updateButton(){
+    var creator = state.creator;
+    var file = $('video-file').files[0];
+    var commercial = $('commercialToggle').checked;
+    var brandOk = !commercial || $('brandOrganic').checked || $('brandContent').checked;
+    var durationOk = true;
+    if(creator && state.duration != null && creator.max_video_post_duration_sec){
+      durationOk = state.duration <= Number(creator.max_video_post_duration_sec);
+    }
+    var ok = !state.busy && !!state.user && !!creator && !!file && !!$('caption').value.trim() &&
+             !!$('privacy').value && brandOk && durationOk && $('consent').checked;
+    $('btn-upload').disabled = !ok;
+  }
+  function applyCreatorInfo(data){
+    state.creator = data;
+    var box = $('creatorBox');
+    if(!data){
+      box.className = 'creatorbox muted';
+      box.textContent = 'Creator info unavailable. Reconnect TikTok and try again.';
+      $('privacy').disabled = true; $('privacy').innerHTML = '<option value="" selected>Connect TikTok to load privacy options</option>';
+      $('allowComment').disabled = true; $('allowDuet').disabled = true; $('allowStitch').disabled = true;
+      updateButton(); return;
+    }
+    box.className = 'creatorbox';
+    box.innerHTML = '<div class="creator-row"><img class="avatar" id="creatorAvatar" alt="">' +
+      '<div><div class="account-name" id="creatorName"></div><div class="account-id" id="creatorUser"></div></div></div>' +
+      '<div class="kv mini"><span>Max video duration</span><b id="creatorMax"></b></div>' +
+      '<div class="fieldhint" id="creatorLimits"></div>';
+    if(data.creator_avatar_url) $('creatorAvatar').src = data.creator_avatar_url;
+    $('creatorName').textContent = data.creator_nickname || 'TikTok creator';
+    $('creatorUser').textContent = '@' + (data.creator_username || '—');
+    $('creatorMax').textContent = (data.max_video_post_duration_sec || '—') + ' seconds';
+    var limitBits = [];
+    if(data.comment_disabled) limitBits.push('comments');
+    if(data.duet_disabled) limitBits.push('duets');
+    if(data.stitch_disabled) limitBits.push('stitches');
+    $('creatorLimits').textContent = limitBits.length ? ('Disabled by TikTok for this creator: ' + limitBits.join(', ') + '.') : 'All interactions are available; none are enabled by default.';
+
+    var privacy = $('privacy');
+    privacy.innerHTML = '<option value="" selected>Select who can see this post</option>';
+    (data.privacy_level_options || []).forEach(function(v){
+      var o = document.createElement('option'); o.value = v; o.textContent = privacyLabel(v); privacy.appendChild(o);
+    });
+    privacy.disabled = !(data.privacy_level_options || []).length;
+    privacy.value = '';
+
+    var map = [['allowComment','comment_disabled'], ['allowDuet','duet_disabled'], ['allowStitch','stitch_disabled']];
+    map.forEach(function(pair){
+      var cb = $(pair[0]); cb.checked = false; cb.disabled = !!data[pair[1]];
+      if(data[pair[1]]) cb.title = 'This interaction is disabled in the creator\'s TikTok settings.';
+      else cb.title = '';
+    });
+    $('interactionHint').textContent = limitBits.length
+      ? ('Greyed-out interactions are disabled by TikTok for this account. None are selected by default.')
+      : 'None are selected by default. Check the ones you want to allow.';
+    $('postingTarget').textContent = 'Posting as @' + (data.creator_username || '') + ' — ' + (data.creator_nickname || '');
+    refreshDeclarations();
+  }
+  async function loadCreatorInfo(){
+    if(!state.user){ state.creator=null; applyCreatorInfo(null); return; }
+    logAdd('GET /api/creator-info', 'muted');
+    try {
+      var r = await api('/api/creator-info');
+      if(r.data && r.data.ok){ applyCreatorInfo(r.data.data); logAdd('✓ creator_info — @' + (r.data.data.creator_username || '') + ' · ' + (r.data.data.privacy_level_options || []).join(', '), 'ok'); }
+      else { applyCreatorInfo(null); logAdd('✗ creator_info — ' + ((r.data.error && (r.data.error.message || r.data.error.code)) || 'request failed'), 'bad'); }
+    } catch(e){ applyCreatorInfo(null); logAdd('✗ creator_info — ' + e.message, 'bad'); }
+  }
   async function checkStatus(){
     try {
       var r = await api('/api/status');
       if(r.data.environment) $('envPill').textContent = r.data.environment.charAt(0).toUpperCase()+r.data.environment.slice(1);
       $('helperState').textContent = 'local helper: online';
-      if(r.data.connected){ showAccount(r.data.user); logAdd('GET /api/status — connected as ' + (r.data.user.display_name||'TikTok user'), 'ok'); }
-      else { showAccount(null); }
-    } catch(e){ $('helperState').textContent='local helper: offline'; }
+      if(r.data.connected){
+        state.user = r.data.user; showAccount(r.data.user);
+        logAdd('GET /api/status — connected as ' + (r.data.user.display_name||'TikTok user'), 'ok');
+        await loadCreatorInfo();
+      } else { showAccount(null); applyCreatorInfo(null); }
+    } catch(e){
+      $('helperState').textContent = 'local helper: offline';
+      logAdd('✗ local helper unreachable — start server.py', 'bad');
+    }
   }
+
   $('btn-login').addEventListener('click', async function(){
     setResult('Opening TikTok authorization…','working');
-    try {
-      var r = await api('/api/login-url');
-      if(r.data && r.data.url){ logAdd('GET /api/login-url — 200 OK'); window.location.href = r.data.url; }
-      else setResult('Could not build authorization URL.','bad');
-    } catch(e){ setResult('Local helper is not running at https://localhost:8787','bad'); }
+    var r = await api('/api/login-url');
+    if(r.data && r.data.url) window.location.href = r.data.url;
+    else { setResult('Could not create the authorization URL.','bad'); logAdd('✗ login-url failed', 'bad'); }
   });
   $('btn-logout').addEventListener('click', async function(){
-    try { await api('/api/logout', {method:'POST'}); } catch(e){}
-    showAccount(null); setResult('Disconnected.',''); logAdd('POST /api/logout — token cleared');
+    await api('/api/logout', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    state.user=null; state.creator=null; showAccount(null); applyCreatorInfo(null);
+    setResult('Disconnected.',''); logAdd('Logged out locally.');
   });
-  $('video-file').addEventListener('change', function(e){
-    file = e.target.files && e.target.files[0] || null;
-    $('fileName').textContent = file ? (file.name + ' · ' + (file.size/1048576).toFixed(2) + ' MB') : 'No file selected';
-    $('btn-upload').disabled = !file;
+
+  $('video-file').addEventListener('change', function(){
+    var f = this.files[0];
+    state.duration = null;
+    $('fileName').textContent = f ? (f.name + ' — ' + Math.round(f.size/1024) + ' KB') : 'No file selected';
+    $('durationInfo').textContent = '';
+    if(!f){ $('previewField').style.display='none'; $('videoPreview').removeAttribute('src'); updateButton(); return; }
+    var url = URL.createObjectURL(f);
+    $('videoPreview').src = url;
+    $('previewField').style.display = 'block';
+    $('videoPreview').onloadedmetadata = function(){
+      state.duration = $('videoPreview').duration;
+      var max = state.creator && Number(state.creator.max_video_post_duration_sec);
+      var msg = 'Duration: ' + state.duration.toFixed(1) + ' s';
+      if(max){ msg += ' · TikTok limit for this account: ' + max + ' s'; }
+      if(max && state.duration > max){ msg += ' — TOO LONG for this account.'; $('durationInfo').className='fieldhint bad'; }
+      else { $('durationInfo').className='fieldhint'; }
+      $('durationInfo').textContent = msg;
+      updateButton();
+    };
+    updateButton();
   });
+  ['caption','privacy','consent','brandOrganic','brandContent'].forEach(function(id){
+    $(id).addEventListener('input', function(){ refreshDeclarations(); updateButton(); });
+    $(id).addEventListener('change', function(){ refreshDeclarations(); updateButton(); });
+  });
+  $('commercialToggle').addEventListener('change', refreshDeclarations);
+  $('allowComment').addEventListener('change', updateButton);
+  $('allowDuet').addEventListener('change', updateButton);
+  $('allowStitch').addEventListener('change', updateButton);
+
   $('btn-upload').addEventListener('click', function(){
-    if(!file) return;
-    var mode = document.querySelector('input[name=mode]:checked').value;
+    var f = $('video-file').files[0];
+    if(!f || !state.creator || !$('privacy').value) return;
     var btn = $('btn-upload'); btn.disabled = true;
-    setResult('Uploading to TikTok sandbox…','working');
-    logAdd('Reading ' + file.name + ' (' + file.size + ' bytes)…','muted');
+    var title = $('caption').value;
+    var privacy = $('privacy').value;
+    var commercial = $('commercialToggle').checked;
+    var brandOrganic = commercial && $('brandOrganic').checked;
+    var brandContent = commercial && $('brandContent').checked;
+    setResult('Posting to TikTok… (upload can take a moment)','working');
+    logAdd('Reading ' + f.name + ' (' + f.size + ' bytes)…', 'muted');
     var reader = new FileReader();
-    reader.onerror = function(){ setResult('Could not read the file.','bad'); btn.disabled=false; };
+    reader.onerror = function(){ setResult('Could not read the file.','bad'); updateButton(); };
     reader.onload = async function(){
       var b64 = String(reader.result).split(',')[1];
+      state.busy = true;
       try {
-        var r = await api('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:mode, title:$('caption').value, filename:file.name, data_base64:b64})});
+        var r = await api('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+          mode:'direct', title:title, filename:f.name, data_base64:b64,
+          privacy_level:privacy,
+          disable_comment:!$('allowComment').checked,
+          disable_duet:!$('allowDuet').checked,
+          disable_stitch:!$('allowStitch').checked,
+          brand_organic_toggle:brandOrganic,
+          brand_content_toggle:brandContent,
+          video_cover_timestamp_ms:1000,
+          duration_sec:state.duration || 0,
+          consent:true
+        })});
         var d = r.data || {};
         (d.steps||[]).forEach(function(st){
           var err = st.detail && st.detail.error && st.detail.error.code;
@@ -158,17 +349,20 @@
         });
         if(d.ok){
           var done = d.status && d.status.status || 'OK';
-          setResult((mode==='draft' ? 'Draft sent to TikTok inbox' : 'Direct Post published') + ' — status ' + done + ' · publish_id ' + (d.publish_id||'—'), 'ok');
+          setResult('Direct Post published — status ' + done + ' · publish_id ' + (d.publish_id||'—') + '. It may take a few minutes to appear on your profile.', 'ok');
         } else {
           var errObj = d.error || {};
-          setResult('TikTok returned ' + (errObj.code || 'error') + ' — ' + (errObj.message || 'request failed'), 'bad');
+          var msg = 'TikTok returned ' + (errObj.code || 'error') + ' — ' + (errObj.message || 'request failed');
+          if(errObj.code === 'unaudited_client_can_only_post_to_private_accounts') msg += ' (Content Posting API audit not approved yet)';
+          setResult(msg, 'bad');
         }
-      } catch(e){
-        setResult('Upload failed: ' + e.message, 'bad'); logAdd('✗ ' + e.message, 'bad');
-      } finally { btn.disabled = false; }
+      } catch(e){ setResult('Upload failed: ' + e.message, 'bad'); logAdd('✗ ' + e.message, 'bad'); }
+      finally { state.busy = false; updateButton(); }
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(f);
   });
+
+  refreshDeclarations();
   checkStatus();
 })();
 </script>
