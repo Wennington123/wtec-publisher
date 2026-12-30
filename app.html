@@ -146,10 +146,12 @@
   function showAccount(user){
     if(!user){
       $('account').style.display='none';
+      $('btn-login').style.display='inline-block';
       $('connPill').textContent='Not connected'; $('connPill').className='pill';
       return;
     }
     $('account').style.display='block';
+    $('btn-login').style.display='none';
     $('accountName').textContent = user.display_name || 'TikTok user';
     $('accountId').textContent = 'open_id: ' + (user.open_id || '—');
     if(user.avatar_url) $('accountAvatar').src = user.avatar_url;
