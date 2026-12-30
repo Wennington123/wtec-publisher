@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>W-TEC Publisher — App</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <div class="app-top">
+    <div class="brandline">
+      <div class="mark">W</div>
+      <div class="brand">W-TEC Publisher<small>W-TEC · @w.tec_digital</small></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="pill sandbox" id="envPill">Sandbox</span>
+      <span class="pill" id="connPill">Not connected</span>
+    </div>
+  </div>
+
+  <div class="app-grid">
+    <div>
+      <section class="panel">
+        <h2><span class="stepnum">1</span>Connect TikTok account</h2>
+        <p class="hint">Login Kit · scope <code>user.info.basic</code></p>
+        <button class="btn" id="btn-login">Login with TikTok</button>
+        <div id="account" style="display:none">
+          <div class="account-row">
+            <img class="avatar" id="accountAvatar" alt="TikTok avatar">
+            <div style="min-width:0">
+              <div class="account-name" id="accountName">—</div>
+              <div class="account-id" id="accountId">—</div>
+            </div>
+          </div>
+          <button class="btn secondary" id="btn-logout" style="font-size:13px;padding:8px 12px">Disconnect</button>
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top:18px">
+        <h2><span class="stepnum">2</span>Prepare video</h2>
+        <p class="hint">Content Posting API · <code>video.upload</code> / <code>video.publish</code></p>
+        <div class="field">
+          <label for="video-file">Video file (MP4)</label>
+          <div class="filebox"><input type="file" id="video-file" accept="video/mp4"></div>
+          <div class="fname" id="fileName">No file selected</div>
+        </div>
+        <div class="field">
+          <label for="caption">Caption / title</label>
+          <textarea id="caption">W-TEC Publisher — sandbox integration test
+
+#wtec #tecnologia</textarea>
+        </div>
+        <div class="field">
+          <label>Upload mode</label>
+          <div class="modes">
+            <label><input type="radio" name="mode" value="draft" id="mode-draft" checked> Upload to inbox (draft)</label>
+            <label><input type="radio" name="mode" value="direct" id="mode-direct"> Direct Post</label>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btn-upload" disabled>Upload to TikTok</button>
+          <span class="hint" style="margin:0">Sandbox test account: @w.tec_digital</span>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="panel">
+        <h2>Activity</h2>
+        <p class="hint">Live API responses from the local helper (<code>https://localhost:8787</code>)</p>
+        <div class="log" id="log"><span class="muted">Waiting for actions…</span></div>
+        <div class="resultbox" id="result">Nothing sent yet.</div>
+      </section>
+      <section class="panel" style="margin-top:18px">
+        <h2>Integration</h2>
+        <dl class="kv">
+          <dt>App</dt><dd>W-TEC Publisher (Sandbox)</dd>
+          <dt>Authorized products</dt><dd>Login Kit · Content Posting API</dd>
+          <dt>Scopes</dt><dd>user.info.basic · video.publish · video.upload</dd>
+          <dt>Redirect URI</dt><dd style="font-weight:500;font-size:12px;word-break:break-all">https://wennington123.github.io/wtec-publisher/callback.html</dd>
+        </dl>
+      </section>
+    </div>
+  </div>
+  <div class="tinyfoot">
+    <span>© 2026 W-TEC · @w.tec_digital</span>
+    <a href="terms.html">Terms of Service</a>
+    <a href="privacy.html">Privacy Policy</a>
+    <span id="helperState">local helper: checking…</span>
+  </div>
+</div>
+<script>
+(function(){
+  var API = 'https://localhost:8787';
+  var file = null;
+  var $ = function(id){ return document.getElementById(id); };
+  function setResult(text, cls){ var el=$('result'); el.textContent=text; el.className='resultbox'+(cls?' '+cls:''); }
+  function esc(s){ return String(s).replace(/[&<>]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+  function logAdd(line, cls){ var el=$('log'); if(el.dataset.init!=='1'){ el.innerHTML=''; el.dataset.init='1'; } var d=document.createElement('div'); if(cls) d.className=cls; d.textContent=line; el.appendChild(d); el.scrollTop=el.scrollHeight; }
+  async function api(path, opts){
+    var r = await fetch(API + path, opts || {});
+    var text = await r.text();
+    var data; try { data = JSON.parse(text); } catch(e){ data = {error:{message:text}}; }
+    return {status:r.status, data:data};
+  }
+  function showAccount(user){
+    if(!user){ $('account').style.display='none'; $('connPill').textContent='Not connected'; $('connPill').className='pill'; return; }
+    $('account').style.display='block';
+    $('accountName').textContent = user.display_name || 'TikTok user';
+    $('accountId').textContent = 'open_id: ' + (user.open_id || '—');
+    if(user.avatar_url) $('accountAvatar').src = user.avatar_url;
+    $('connPill').textContent='Connected'; $('connPill').className='pill live';
+  }
+  async function checkStatus(){
+    try {
+      var r = await api('/api/status');
+      if(r.data.environment) $('envPill').textContent = r.data.environment.charAt(0).toUpperCase()+r.data.environment.slice(1);
+      $('helperState').textContent = 'local helper: online';
+      if(r.data.connected){ showAccount(r.data.user); logAdd('GET /api/status — connected as ' + (r.data.user.display_name||'TikTok user'), 'ok'); }
+      else { showAccount(null); }
+    } catch(e){ $('helperState').textContent='local helper: offline'; }
+  }
+  $('btn-login').addEventListener('click', async function(){
+    setResult('Opening TikTok authorization…','working');
+    try {
+      var r = await api('/api/login-url');
+      if(r.data && r.data.url){ logAdd('GET /api/login-url — 200 OK'); window.location.href = r.data.url; }
+      else setResult('Could not build authorization URL.','bad');
+    } catch(e){ setResult('Local helper is not running at https://localhost:8787','bad'); }
+  });
+  $('btn-logout').addEventListener('click', async function(){
+    try { await api('/api/logout', {method:'POST'}); } catch(e){}
+    showAccount(null); setResult('Disconnected.',''); logAdd('POST /api/logout — token cleared');
+  });
+  $('video-file').addEventListener('change', function(e){
+    file = e.target.files && e.target.files[0] || null;
+    $('fileName').textContent = file ? (file.name + ' · ' + (file.size/1048576).toFixed(2) + ' MB') : 'No file selected';
+    $('btn-upload').disabled = !file;
+  });
+  $('btn-upload').addEventListener('click', function(){
+    if(!file) return;
+    var mode = document.querySelector('input[name=mode]:checked').value;
+    var btn = $('btn-upload'); btn.disabled = true;
+    setResult('Uploading to TikTok sandbox…','working');
+    logAdd('Reading ' + file.name + ' (' + file.size + ' bytes)…','muted');
+    var reader = new FileReader();
+    reader.onerror = function(){ setResult('Could not read the file.','bad'); btn.disabled=false; };
+    reader.onload = async function(){
+      var b64 = String(reader.result).split(',')[1];
+      try {
+        var r = await api('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:mode, title:$('caption').value, filename:file.name, data_base64:b64})});
+        var d = r.data || {};
+        (d.steps||[]).forEach(function(st){
+          var err = st.detail && st.detail.error && st.detail.error.code;
+          var extra = err ? (' — ' + err) : (st.detail && st.detail.status ? ' — ' + st.detail.status : (st.detail && st.detail.http ? ' — HTTP ' + st.detail.http : ''));
+          logAdd((st.ok ? '✓ ' : '✗ ') + st.name + extra, st.ok ? 'ok' : 'bad');
+        });
+        if(d.ok){
+          var done = d.status && d.status.status || 'OK';
+          setResult((mode==='draft' ? 'Draft sent to TikTok inbox' : 'Direct Post published') + ' — status ' + done + ' · publish_id ' + (d.publish_id||'—'), 'ok');
+        } else {
+          var errObj = d.error || {};
+          setResult('TikTok returned ' + (errObj.code || 'error') + ' — ' + (errObj.message || 'request failed'), 'bad');
+        }
+      } catch(e){
+        setResult('Upload failed: ' + e.message, 'bad'); logAdd('✗ ' + e.message, 'bad');
+      } finally { btn.disabled = false; }
+    };
+    reader.readAsDataURL(file);
+  });
+  checkStatus();
+})();
+</script>
+</body>
+</html>

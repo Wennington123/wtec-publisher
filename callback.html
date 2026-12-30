@@ -13,18 +13,19 @@
   <div class="brand">W-TEC Publisher<small>W-TEC · @w.tec_digital</small></div>
 </header>
 <span class="tag">Login Kit callback</span>
-<h1>Authorization received</h1>
+<h1 id="title">Authorization received</h1>
 <p class="meta">This page receives the TikTok Login Kit redirect for W-TEC Publisher.</p>
 <div class="card">
   <p><strong>Status:</strong> <span id="status">Reading response…</span></p>
-  <p style="margin-bottom:6px"><strong>Authorization code</strong> (copy into the local W-TEC Publisher tool):</p>
+  <p style="margin-bottom:6px"><strong>Authorization code</strong> (fallback if the local helper is offline):</p>
   <pre id="code">—</pre>
   <p style="margin:10px 0 0">State: <code id="state">—</code></p>
   <p style="margin:10px 0 0">Error: <code id="error">—</code></p>
 </div>
-<p>This page is static and does not store or transmit the code. The code is exchanged for an access token locally by the authorized operator.</p>
+<p>This page forwards the authorization code to the local W-TEC Publisher helper. The code is never stored on this website.</p>
 <div class="stamp">W-TEC approved flow</div>
 <nav>
+  <a href="app.html">Open app</a>
   <a href="index.html">Home</a>
   <a href="privacy.html">Privacy Policy</a>
 </nav>
@@ -32,12 +33,29 @@
 </main>
 <script>
 (function(){
+  var API = 'https://localhost:8787';
   var p = new URLSearchParams(location.search || location.hash.replace(/^#/, ''));
   var code = p.get('code'), state = p.get('state'), err = p.get('error') || p.get('error_description');
   document.getElementById('code').textContent = code || '—';
   document.getElementById('state').textContent = state || '—';
   document.getElementById('error').textContent = err || '—';
-  document.getElementById('status').textContent = code ? 'Authorized — code received.' : (err ? 'Authorization was not completed.' : 'No authorization code in the URL.');
+  var statusEl = document.getElementById('status');
+  if(err){ statusEl.textContent = 'Authorization was not completed.'; return; }
+  if(!code){ statusEl.textContent = 'No authorization code in the URL.'; return; }
+  statusEl.textContent = 'Forwarding authorization code to the local W-TEC Publisher helper…';
+  fetch(API + '/api/oauth/callback', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({code:code, state:state})})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(j && j.ok){
+        var name = j.user && j.user.display_name ? j.user.display_name : 'TikTok user';
+        statusEl.textContent = 'Authorized as ' + name + '. Returning to W-TEC Publisher…';
+        document.getElementById('title').textContent = 'Authorized';
+        setTimeout(function(){ location.replace('app.html'); }, 1300);
+      } else {
+        statusEl.textContent = 'Local helper rejected the code: ' + JSON.stringify(j && j.error || j);
+      }
+    })
+    .catch(function(e){ statusEl.textContent = 'Local helper offline (' + e.message + '). Copy the code into the local tool.'; });
 })();
 </script>
 </body>
